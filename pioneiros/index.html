@@ -83,7 +83,7 @@ p { margin: 0; }
 .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 58px; padding: 0 24px; background: var(--accent); color: var(--on-accent); border: 0; border-radius: 4px; font: 700 18px var(--ft); cursor: pointer; transition: transform .2s, filter .2s; }
 .btn:hover { filter: brightness(1.06); } .btn:active { transform: scale(.985); }
 .btn .cunha { background: var(--on-accent); transition: transform .3s cubic-bezier(.2,.7,.1,1); } .btn:hover .cunha { transform: translate(3px,-3px); }
-.btn[disabled] { opacity: .6; cursor: default; }
+.btn[disabled], .op[disabled], button.volta[disabled] { opacity: .6; cursor: default; }
 button.volta { flex: none; width: 58px; height: 58px; display: grid; place-items: center; background: transparent; border: 1px solid var(--trace); border-radius: 4px; color: var(--fg); cursor: pointer; }
 .volta svg { width: 20px; height: 20px; }
 .pe { margin-top: 14px; font-size: 13px; color: var(--muted); text-align: center; min-height: 20px; }
@@ -191,7 +191,7 @@ button.volta { flex: none; width: 58px; height: 58px; display: grid; place-items
   var vai = document.getElementById('vai'), vaiT = document.getElementById('vai-t'), volta = document.getElementById('volta');
   var nota = document.getElementById('nota'), falha = document.getElementById('falha'), conta = document.getElementById('conta');
   var trilho = document.getElementById('trilho'), barra = document.getElementById('barra');
-  var dados = {}, atual = 0, cidades = [];
+  var dados = {}, atual = 0, cidades = [], espera;
   var regras = {
     name: [function (v) { return v.trim().length > 1; }, 'Escreva o seu nome.'],
     phone: [function (v) { return v.replace(/\D/g, '').length >= 10; }, 'Escreva o número com DDD.'],
@@ -239,18 +239,23 @@ button.volta { flex: none; width: 58px; height: 58px; display: grid; place-items
     if (numero) { var n = document.getElementById('num'); n.hidden = false; n.querySelector('span').textContent = ('0' + numero).slice(-2); }
     mostra(telas.length - 1);
   }
+  function trava(sim) {
+    vai.disabled = volta.disabled = sim;
+    [].forEach.call(document.querySelectorAll('.op'), function (o) { o.disabled = sim; });
+    vai.hidden = false; vaiT.textContent = sim ? 'Enviando…' : 'Garantir a minha vaga';
+  }
   function envia() {
-    vai.disabled = true; falha.hidden = true;
+    clearTimeout(espera); trava(true); falha.hidden = true;
     var msg = '[Pioneiros] Já avalia: ' + dados.avalia + ' | CNAI: ' + dados.cnai + (dados.volume ? ' | Por mês: ' + dados.volume : '');
     var corpo = { name: dados.name, email: dados.email, phone: dados.phone, city: dados.city, message: msg, website: f.elements.website.value || '' };
     fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
       .then(function (res) {
-        vai.disabled = false;
         if (res.ok) return res.json().catch(function () { return {}; }).then(function (j) { fim(j && j.number); });
+        trava(false);
         falha.textContent = res.status === 429 ? 'Muitas inscrições seguidas. Espere alguns minutos e toque de novo.' : 'Não foi possível enviar agora. Toque de novo em instantes.';
         falha.hidden = false;
       })
-      .catch(function () { vai.disabled = false; falha.textContent = 'Sem conexão. Suas respostas continuam aqui: toque de novo quando a internet voltar.'; falha.hidden = false; });
+      .catch(function () { trava(false); falha.textContent = 'Sem conexão. Suas respostas continuam aqui: toque de novo quando a internet voltar.'; falha.hidden = false; });
   }
 
   // cidade: busca na lista do IBGE (assets/municipios.json = ["Fortaleza, CE", ...]); sem a lista, vira texto livre
@@ -289,7 +294,7 @@ button.volta { flex: none; width: 58px; height: 58px; display: grid; place-items
     b.addEventListener('click', function () {
       var t = b.closest('.tela'), id = t.getAttribute('data-id');
       [].forEach.call(t.querySelectorAll('.op'), function (o) { o.classList.toggle('sel', o === b); o.setAttribute('aria-pressed', o === b); });
-      dados[id] = b.getAttribute('data-v'); setTimeout(avanca, 260);
+      dados[id] = b.getAttribute('data-v'); clearTimeout(espera); espera = setTimeout(avanca, 260);
     });
   });
   document.addEventListener('keydown', function (e) {
